@@ -111,8 +111,12 @@ Otros comandos:
    *Curva*, en ángulo si es *Recta*). Termina al hacer clic sobre otra forma (queda
    conectada), con doble clic, `Esc` o `Enter`. También sirve para líneas.
 4. **Etiqueta en una flecha** ("Sí", "No"…): doble clic sobre la flecha.
-5. Para reconectar una flecha, selecciónala y arrastra uno de sus puntos extremos
-   a otra forma. Si mueves la flecha sola, se suelta de las formas.
+5. **Elegir dónde se conecta:** al empezar o terminar la flecha (o después,
+   arrastrando la punta de una flecha seleccionada), suéltala **cerca del borde, en
+   el lugar que quieras**: aparece un punto violeta y la flecha queda anclada ahí,
+   aunque muevas la forma. Si la sueltas en el **centro** de la forma, se acomoda sola
+   apuntando a la otra punta. Arrastrando una punta a otra forma se reconecta; si
+   mueves la flecha sola, se suelta de las formas.
 6. **Tipo de flecha** (panel izquierdo, con la herramienta Flecha o una flecha
    seleccionada): **Recta**, **Curva** o **Codo**. En **Codo** la flecha va solo con
    tramos horizontales y verticales: sale del lado de la forma que mira al destino y

@@ -390,6 +390,56 @@ export function sideAttach(shape: El, toward: Point, gap: number): [Point, Point
 }
 
 /** Punto medio del lado de `shape` con normal `n` (unitaria en un eje), más `gap`. */
+/**
+ * Punto elegido por el usuario para conectar una flecha, como proporción de la
+ * forma ([0,0] arriba a la izquierda, [1,1] abajo a la derecha). Si se suelta
+ * en la zona central, devuelve null: la flecha se acomoda sola.
+ */
+export function anchorFor(shape: El, p: Point): [number, number] | null {
+  const [lx, ly] = toLocal(shape, p);
+  const nx = lx / (shape.width || 1),
+    ny = ly / (shape.height || 1);
+  if (Math.abs(nx - 0.5) < 0.25 && Math.abs(ny - 0.5) < 0.25) return null;
+  const clamp = (v: number) => Math.round(Math.max(-0.25, Math.min(1.25, v)) * 10000) / 10000;
+  return [clamp(nx), clamp(ny)];
+}
+
+/** Binding anclado por el usuario a un punto de la forma. */
+export function anchorOf(b: Binding | null | undefined): [number, number] | null {
+  const fp = b?.fixedPoint;
+  return b?.lmAnchored === true && Array.isArray(fp) && fp.length === 2 && fp.every((v) => typeof v === "number")
+    ? [fp[0] as number, fp[1] as number]
+    : null;
+}
+
+/**
+ * Punto del borde donde queda la punta anclada: en formas rectas, el punto del
+ * borde más cercano al elegido; en elipses y rombos, el borde en esa dirección.
+ */
+export function anchorPoint(shape: El, fp: [number, number], gap: number): Point {
+  if (shape.type !== "ellipse" && shape.type !== "diamond") {
+    return rotatePoint(anchorOnSide(shape, fp, gap)[0], center(shape), shape.angle);
+  }
+  const target = rotatePoint([shape.x + fp[0] * shape.width, shape.y + fp[1] * shape.height], center(shape), shape.angle);
+  return boundaryPoint(shape, target, gap);
+}
+
+/** Para flechas en codo: lado más cercano al punto anclado, y ese punto sobre ese lado. */
+export function anchorOnSide(shape: El, fp: [number, number], gap: number): [Point, Point] {
+  const [fx, fy] = [Math.max(0, Math.min(1, fp[0])), Math.max(0, Math.min(1, fp[1]))];
+  const sides: [number, Point][] = [
+    [fx, [-1, 0]],
+    [1 - fx, [1, 0]],
+    [fy, [0, -1]],
+    [1 - fy, [0, 1]],
+  ];
+  sides.sort((a, b) => a[0] - b[0]);
+  const n = sides[0][1];
+  const x = n[0] === 0 ? shape.x + fx * shape.width : n[0] < 0 ? shape.x - gap : shape.x + shape.width + gap;
+  const y = n[1] === 0 ? shape.y + fy * shape.height : n[1] < 0 ? shape.y - gap : shape.y + shape.height + gap;
+  return [[x, y], n];
+}
+
 export function attachOnSide(shape: El, n: Point, gap: number): Point {
   const [cx, cy] = center(shape);
   return [cx + n[0] * (shape.width / 2 + gap), cy + n[1] * (shape.height / 2 + gap)];
@@ -641,7 +691,7 @@ export class Scene {
   }
 
   /** Vincula (o desvincula, con null) un extremo de una flecha a una forma. */
-  bind(arrow: El, end: "start" | "end", shape: El | null): void {
+  bind(arrow: El, end: "start" | "end", shape: El | null, anchor: [number, number] | null = null): void {
     const key = end === "start" ? "startBinding" : "endBinding";
     const other = end === "start" ? "endBinding" : "startBinding";
     const old = arrow[key];
@@ -658,6 +708,7 @@ export class Scene {
       return;
     }
     const binding: Binding = { elementId: shape.id, focus: 0, gap: BINDING_GAP };
+    if (anchor) Object.assign(binding, { fixedPoint: anchor, lmAnchored: true });
     arrow[key] = binding;
     if (!shape.boundElements?.some((r) => r.id === arrow.id)) {
       shape.boundElements = [...(shape.boundElements ?? []), { id: arrow.id, type: "arrow" }];
@@ -674,13 +725,21 @@ export class Scene {
     const s = this.get(arrow.startBinding?.elementId);
     const e = this.get(arrow.endBinding?.elementId);
     if (!s && !e) return;
-    if (s) {
-      const ref = n > 2 ? pts[1] : e ? center(e) : pts[n - 1];
-      pts[0] = boundaryPoint(s, ref, arrow.startBinding?.gap ?? BINDING_GAP);
+    const sGap = arrow.startBinding?.gap ?? BINDING_GAP,
+      eGap = arrow.endBinding?.gap ?? BINDING_GAP;
+    // Primero los extremos anclados por el usuario (quedan en el punto elegido)...
+    const sAnchor = s && anchorOf(arrow.startBinding);
+    const eAnchor = e && anchorOf(arrow.endBinding);
+    if (s && sAnchor) pts[0] = anchorPoint(s, sAnchor, sGap);
+    if (e && eAnchor) pts[n - 1] = anchorPoint(e, eAnchor, eGap);
+    // ...después los automáticos, que apuntan hacia el otro extremo.
+    if (s && !sAnchor) {
+      const ref = n > 2 ? pts[1] : e ? (eAnchor ? pts[n - 1] : center(e)) : pts[n - 1];
+      pts[0] = boundaryPoint(s, ref, sGap);
     }
-    if (e) {
-      const ref = n > 2 ? pts[n - 2] : s ? center(s) : pts[0];
-      pts[n - 1] = boundaryPoint(e, ref, arrow.endBinding?.gap ?? BINDING_GAP);
+    if (e && !eAnchor) {
+      const ref = n > 2 ? pts[n - 2] : s ? (sAnchor ? pts[0] : center(s)) : pts[0];
+      pts[n - 1] = boundaryPoint(e, ref, eGap);
     }
     setAbsolutePoints(arrow, pts);
     bump(arrow);
@@ -715,11 +774,14 @@ export class Scene {
     const obstacles = this.elements
       .filter((o) => o !== arrow && !isLinear(o) && o.type !== "freedraw" && !isFrame(o) && !(o.type === "text" && o.containerId))
       .map((o) => ({ id: o.id, box: sceneBounds(o) }));
+    // Un extremo anclado sale siempre por el lado y el punto que eligió el usuario.
+    const sAnchor = s && anchorOf(arrow.startBinding);
+    const eAnchor = e && anchorOf(arrow.endBinding);
+    const starts: [Point, Point][] = s && sAnchor ? [anchorOnSide(s, sAnchor, sGap)] : startDirs.map((hs) => [s ? attachOnSide(s, hs, sGap) : p0, hs]);
+    const ends: [Point, Point][] = e && eAnchor ? [anchorOnSide(e, eAnchor, eGap)] : endDirs.map((he) => [e ? attachOnSide(e, he, eGap) : q0, he]);
     let best: { route: Point[]; p: Point; q: Point; score: number } | null = null;
-    for (const hs of startDirs) {
-      for (const he of endDirs) {
-        const p = s ? attachOnSide(s, hs, sGap) : p0;
-        const q = e ? attachOnSide(e, he, eGap) : q0;
+    for (const [p, hs] of starts) {
+      for (const [q, he] of ends) {
         const route = elbowRoute(p, hs, q, he);
         const natural = hs[0] === natS[0] && hs[1] === natS[1] && he[0] === natE[0] && he[1] === natE[1];
         const score = scoreRoute(route, hs, he, obstacles, s?.id, e?.id) - (natural ? 40 : 0);
@@ -732,7 +794,7 @@ export class Scene {
     // Excalidraw guarda en las flechas en codo dónde se apoyan (proporción de la forma).
     for (const [key, shape, pt] of [["startBinding", s, p], ["endBinding", e, q]] as const) {
       const b = arrow[key];
-      if (b && shape) b.fixedPoint = [(pt[0] - shape.x) / (shape.width || 1), (pt[1] - shape.y) / (shape.height || 1)];
+      if (b && shape && !anchorOf(b)) b.fixedPoint = [(pt[0] - shape.x) / (shape.width || 1), (pt[1] - shape.y) / (shape.height || 1)];
     }
     bump(arrow);
     this.layoutText(arrow);

@@ -11,6 +11,10 @@ import {
   isLinear,
   isShape,
   isEditable,
+  anchorFor,
+  anchorPoint,
+  anchorOnSide,
+  BINDING_GAP,
   arrowTypeOf,
   localBounds,
   newElement,
@@ -380,10 +384,26 @@ export class App implements DriveHost, LibraryHost, CloudHost {
     const z = this.zoom;
     ctx.lineWidth = 1 / z;
     if (this.bindTarget) {
+      // Vista previa de dónde se conecta la flecha: un punto si se ancla en el
+      // borde, o toda la forma resaltada si se acomoda sola (zona central).
+      const t = this.bindTarget;
+      const anchor = anchorFor(t, this.lastPointer);
       ctx.save();
-      ctx.strokeStyle = "rgba(91, 75, 214, 0.45)";
+      ctx.strokeStyle = anchor ? "rgba(91, 75, 214, 0.22)" : "rgba(91, 75, 214, 0.45)";
       ctx.lineWidth = 6 / z;
-      this.traceOutline(ctx, this.bindTarget, 6 / z);
+      this.traceOutline(ctx, t, 6 / z);
+      if (anchor) {
+        const active = this.drag && "el" in this.drag ? this.drag.el : this.multi?.el;
+        const elbow = active ? !!active.elbowed : this.tool === "arrow" && this.style.arrowType === "elbow";
+        const [x, y] = elbow ? anchorOnSide(t, anchor, BINDING_GAP)[0] : anchorPoint(t, anchor, BINDING_GAP);
+        ctx.fillStyle = "#5b4bd6";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2 / z;
+        ctx.beginPath();
+        ctx.arc(x, y, 6 / z, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
     }
     const sel = this.selectedElements();
@@ -571,7 +591,7 @@ export class App implements DriveHost, LibraryHost, CloudHost {
         this.scene.add(el);
         if (el.type === "arrow") {
           const target = this.scene.bindableAt(p, this.tol, new Set());
-          if (target) this.scene.bind(el, "start", target);
+          if (target) this.scene.bind(el, "start", target, anchorFor(target, p));
         }
         this.drag = { kind: "linear", el, origin: p };
         break;
@@ -880,7 +900,7 @@ export class App implements DriveHost, LibraryHost, CloudHost {
           this.requestRender();
           return;
         } else {
-          if (el.type === "arrow" && target) this.scene.bind(el, "end", target);
+          if (el.type === "arrow" && target) this.scene.bind(el, "end", target, anchorFor(target, this.lastPointer));
           this.scene.updateArrow(el);
           this.setTool("selection");
           this.setSelection([el.id]);
@@ -895,7 +915,7 @@ export class App implements DriveHost, LibraryHost, CloudHost {
         const el = d.el;
         const last = (el.points?.length ?? 0) - 1;
         if (el.type === "arrow" && target && (d.index === 0 || d.index === last)) {
-          this.scene.bind(el, d.index === 0 ? "start" : "end", target);
+          this.scene.bind(el, d.index === 0 ? "start" : "end", target, anchorFor(target, this.lastPointer));
         }
         this.scene.updateArrow(el);
         this.scene.layoutText(el);
@@ -971,7 +991,7 @@ export class App implements DriveHost, LibraryHost, CloudHost {
     if (target || el.elbowed) {
       // En codo el recorrido se calcula solo: el clic marca el final.
       setAbsolutePoints(el, pts);
-      if (target) this.scene.bind(el, "end", target);
+      if (target) this.scene.bind(el, "end", target, anchorFor(target, p));
       return this.finishMulti(false);
     }
     pts.push(here);
