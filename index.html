@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#5b4bd6" />
+    <title>LM Diagram</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="LM Diagram" />
+  </head>
+  <body>
+    <canvas id="canvas"></canvas>
+    <textarea id="text-editor" spellcheck="false" hidden></textarea>
+
+    <header class="topbar">
+      <div class="island left">
+        <button id="menu-btn" class="icon-btn" title="Menú">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
+        <div id="menu" class="dropdown" hidden>
+          <button data-action="new">Nuevo dibujo</button>
+          <button data-action="open">Abrir… <kbd>Ctrl+O</kbd></button>
+          <button data-action="save">Guardar <kbd>Ctrl+S</kbd></button>
+          <button data-action="save-as">Guardar como… <kbd>Ctrl+Mayús+S</kbd></button>
+          <hr />
+          <button data-action="export-png">Exportar PNG</button>
+          <button data-action="export-svg">Exportar SVG</button>
+          <hr />
+          <button data-action="drive">Google Drive…</button>
+          <hr />
+          <label class="menu-row">Fondo del lienzo <input type="color" id="bg-color" value="#ffffff" /></label>
+          <hr />
+          <button data-action="help">Atajos de teclado <kbd>?</kbd></button>
+        </div>
+        <button id="library-btn" class="icon-btn" title="Biblioteca: carpetas y dibujos">
+          <svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" /></svg>
+        </button>
+        <span class="brand">LM Diagram</span>
+        <span id="file-name" class="file-name"></span>
+        <button id="drive-status" class="drive-status" hidden></button>
+        <button id="local-status" class="drive-status" hidden></button>
+        <button id="cloud-status" class="drive-status" hidden></button>
+      </div>
+
+      <nav class="island toolbar" id="toolbar">
+        <button data-tool="hand" title="Mano: desplazar (H)"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L3.5 14a1.5 1.5 0 0 1 2.5-1.6L8 15" /></svg></button>
+        <button data-tool="selection" title="Seleccionar (V o 1)"><svg viewBox="0 0 24 24"><path d="M6 3l12 9-5.5 1.2L15 20l-2.6 1.1-2.6-6.6L6 18z" /></svg><small>1</small></button>
+        <button data-tool="rectangle" title="Rectángulo (R o 2)"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2" /></svg><small>2</small></button>
+        <button data-tool="diamond" title="Rombo (D o 3)"><svg viewBox="0 0 24 24"><path d="M12 3l9 9-9 9-9-9z" /></svg><small>3</small></button>
+        <button data-tool="ellipse" title="Elipse (O o 4)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="7" /></svg><small>4</small></button>
+        <button data-tool="arrow" title="Flecha (A o 5)"><svg viewBox="0 0 24 24"><path d="M4 20L20 4M11 4h9v9" /></svg><small>5</small></button>
+        <button data-tool="line" title="Línea (L o 6)"><svg viewBox="0 0 24 24"><path d="M4 20L20 4" /></svg><small>6</small></button>
+        <button data-tool="freedraw" title="Lápiz (P o 7)"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3" /></svg><small>7</small></button>
+        <button data-tool="text" title="Texto (T o 8)"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6" /></svg><small>8</small></button>
+        <button data-tool="eraser" title="Borrador (E o 0)"><svg viewBox="0 0 24 24"><path d="M8 20h12M5.5 14.5l8-8a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 19H8z" /></svg><small>0</small></button>
+      </nav>
+
+      <div class="island right">
+        <button id="drive-btn" class="icon-btn" title="Google Drive: tus dibujos en la nube">
+          <svg viewBox="0 0 24 24"><path d="M8.5 3h7l6 10.5-3.5 6h-12L2.5 13.5z M8.5 3l6 10.5h7 M15.5 3l-9.5 16.5 M2.5 13.5h12" /></svg>
+        </button>
+        <button id="help-btn" class="icon-btn" title="Ayuda y atajos (?)">?</button>
+      </div>
+    </header>
+
+    <aside id="props" class="island props" hidden>
+      <section data-prop="strokeColor">
+        <h4>Trazo</h4>
+        <div class="swatches" data-swatches="strokeColor"></div>
+      </section>
+      <section data-prop="backgroundColor">
+        <h4>Fondo</h4>
+        <div class="swatches" data-swatches="backgroundColor"></div>
+      </section>
+      <section data-prop="fillStyle">
+        <h4>Relleno</h4>
+        <div class="options" data-options="fillStyle"></div>
+      </section>
+      <section data-prop="strokeWidth">
+        <h4>Grosor</h4>
+        <div class="options" data-options="strokeWidth"></div>
+      </section>
+      <section data-prop="strokeStyle">
+        <h4>Estilo de trazo</h4>
+        <div class="options" data-options="strokeStyle"></div>
+      </section>
+      <section data-prop="roughness">
+        <h4>Trazo a mano</h4>
+        <div class="options" data-options="roughness"></div>
+      </section>
+      <section data-prop="roundness">
+        <h4>Bordes</h4>
+        <div class="options" data-options="roundness"></div>
+      </section>
+      <section data-prop="arrowType">
+        <h4>Tipo de flecha</h4>
+        <div class="options" data-options="arrowType"></div>
+      </section>
+      <section data-prop="arrowheads">
+        <h4>Puntas de flecha</h4>
+        <div class="row">
+          <select data-select="startArrowhead" title="Inicio"></select>
+          <select data-select="endArrowhead" title="Final"></select>
+        </div>
+      </section>
+      <section data-prop="fontSize">
+        <h4>Tamaño de texto</h4>
+        <div class="options" data-options="fontSize"></div>
+      </section>
+      <section data-prop="fontFamily">
+        <h4>Fuente</h4>
+        <div class="options" data-options="fontFamily"></div>
+      </section>
+      <section data-prop="textAlign">
+        <h4>Alineación</h4>
+        <div class="options" data-options="textAlign"></div>
+      </section>
+      <section data-prop="opacity">
+        <h4>Opacidad</h4>
+        <input type="range" min="0" max="100" step="10" data-range="opacity" />
+      </section>
+      <section data-prop="actions">
+        <h4>Acciones</h4>
+        <div class="options">
+          <button data-cmd="back" title="Enviar al fondo (Ctrl+Mayús+[)">⤓</button>
+          <button data-cmd="front" title="Traer al frente (Ctrl+Mayús+])">⤒</button>
+          <button data-cmd="duplicate" title="Duplicar (Ctrl+D)">⧉</button>
+          <button data-cmd="delete" title="Borrar (Supr)">🗑</button>
+        </div>
+      </section>
+    </aside>
+
+    <aside id="drive-panel" class="island drive-panel" hidden></aside>
+    <aside id="library" class="island library" hidden></aside>
+
+    <div id="folder-modal" class="modal" hidden>
+      <div class="modal-box folder-box">
+        <h2>Elegir carpeta de Google Drive</h2>
+        <p class="muted">LM Diagram mostrará todos los archivos .excalidraw de esa carpeta y guardará ahí los dibujos nuevos.</p>
+        <input id="folder-search" placeholder="Buscar carpeta por nombre…" />
+        <ul id="folder-list" class="folder-list"></ul>
+        <div class="row-buttons">
+          <button id="folder-create">+ Crear carpeta nueva</button>
+          <button id="folder-cancel">Cancelar</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="bottombar">
+      <div class="island">
+        <button id="zoom-out" class="icon-btn" title="Alejar (Ctrl+-)">−</button>
+        <button id="zoom-label" class="zoom-label" title="Restablecer zoom (Ctrl+0)">100%</button>
+        <button id="zoom-in" class="icon-btn" title="Acercar (Ctrl++)">+</button>
+        <button id="zoom-fit" class="icon-btn" title="Ajustar al contenido (Mayús+1)">
+          <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+        </button>
+      </div>
+      <div class="island">
+        <button id="undo" class="icon-btn" title="Deshacer (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg></button>
+        <button id="redo" class="icon-btn" title="Rehacer (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" /></svg></button>
+      </div>
+      <div id="hint" class="hint"></div>
+    </footer>
+
+    <div id="toast" class="toast" hidden></div>
+
+    <div id="help" class="modal" hidden>
+      <div class="modal-box">
+        <h2>LM Diagram — atajos</h2>
+        <div class="help-grid">
+          <div>
+            <h3>Herramientas</h3>
+            <p><kbd>V</kbd>/<kbd>1</kbd> Seleccionar · <kbd>H</kbd> Mano</p>
+            <p><kbd>R</kbd>/<kbd>2</kbd> Rectángulo · <kbd>D</kbd>/<kbd>3</kbd> Rombo · <kbd>O</kbd>/<kbd>4</kbd> Elipse</p>
+            <p><kbd>A</kbd>/<kbd>5</kbd> Flecha · <kbd>L</kbd>/<kbd>6</kbd> Línea · <kbd>P</kbd>/<kbd>7</kbd> Lápiz</p>
+            <p><kbd>T</kbd>/<kbd>8</kbd> Texto · <kbd>E</kbd>/<kbd>0</kbd> Borrador</p>
+            <h3>Vista</h3>
+            <p>Rueda: desplazar · <kbd>Ctrl</kbd>+rueda: zoom</p>
+            <p><kbd>Espacio</kbd>+arrastrar o botón central: mover el lienzo</p>
+            <p><kbd>Ctrl</kbd>+<kbd>+</kbd>/<kbd>-</kbd>/<kbd>0</kbd> zoom · <kbd>Mayús</kbd>+<kbd>1</kbd> ajustar</p>
+          </div>
+          <div>
+            <h3>Edición</h3>
+            <p><kbd>Ctrl+Z</kbd> deshacer · <kbd>Ctrl+Y</kbd> / <kbd>Ctrl+Mayús+Z</kbd> rehacer</p>
+            <p><kbd>Ctrl+D</kbd> duplicar · <kbd>Supr</kbd> borrar · <kbd>Ctrl+A</kbd> todo</p>
+            <p><kbd>Ctrl+C</kbd>/<kbd>X</kbd>/<kbd>V</kbd> copiar, cortar, pegar</p>
+            <p><kbd>Ctrl+G</kbd> agrupar · <kbd>Ctrl+Mayús+G</kbd> desagrupar</p>
+            <p>Flechas del teclado: mover (con <kbd>Mayús</kbd>, de a 10)</p>
+            <p>Doble clic o <kbd>Enter</kbd> en una forma: escribir texto dentro</p>
+            <p>Doble clic en una flecha: etiqueta · <kbd>Esc</kbd> termina el texto</p>
+            <p>Curvar una flecha o línea: selecciónala y arrastra el punto del medio</p>
+            <p>Flecha en codo (ángulos rectos): panel → Tipo de flecha → Codo</p>
+            <p>Doble clic en un punto intermedio: quitarlo · Bordes rectos: quiebre en ángulo</p>
+            <p><kbd>Mayús</kbd> al dibujar: proporciones fijas / ángulos de 15°</p>
+            <h3>Archivo</h3>
+            <p><kbd>Ctrl+O</kbd> abrir · <kbd>Ctrl+S</kbd> guardar (.excalidraw)</p>
+            <p>También puedes arrastrar un archivo .excalidraw a la ventana.</p>
+          </div>
+        </div>
+        <button id="help-close" class="primary">Cerrar</button>
+      </div>
+    </div>
+
+    <input type="file" id="file-input" accept=".excalidraw,.json,application/json" hidden />
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

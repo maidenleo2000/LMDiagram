@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>LM Diagram</title>
+<p style="font-family: sans-serif; color: #666">Actualizando LM Diagram…</p>
+<script>
+  // Se visita una sola vez, al pasar de http://127.0.0.1 a http://localhost:
+  // deja el guardado automático de esta dirección en el servidor local de
+  // LM Diagram (que lo entrega una sola vez) y vuelve a la app.
+  const back = "http://localhost:" + location.port + "/?migrado";
+  const data = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("lm-diagram:")) data[k] = localStorage.getItem(k);
+    }
+  } catch (e) {}
+  const go = () => location.replace(back);
+  if (Object.keys(data).length) {
+    fetch("/__migracion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
+      .catch(() => {})
+      .finally(go);
+  } else {
+    go();
+  }
+</script>

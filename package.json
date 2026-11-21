@@ -1,0 +1,27 @@
+{
+  "name": "lm-diagram",
+  "private": true,
+  "version": "1.0.0",
+  "description": "LM Diagram: editor básico de diagramas de flujo con estilo dibujado a mano, compatible con archivos .excalidraw",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "node serve.mjs",
+    "start": "node serve.mjs --open",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "roughjs": "^4.6.6"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.5",
+    "vitest": "^3.2.7"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
