@@ -235,3 +235,7 @@ body.library-open .props { left: 334px; }
 .auth-box .row-buttons .primary { margin: 0; }
 .auth-msg { font-size: 13px; min-height: 1em; }
 .auth-msg.warn { color: #b3261e; }
+
+/* Botón principal dentro de filas de botones (inicio de sesión, diálogos) */
+.row-buttons button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+.row-buttons button.primary:hover { background: #4a3bc4; }

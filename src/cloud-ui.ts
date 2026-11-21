@@ -768,7 +768,7 @@ export class CloudUi {
             <p class="muted">Tus diagramas quedan en la nube y los ves desde cualquier equipo.</p>
             <label class="field">Email<input type="email" id="auth-email" autocomplete="email"></label>
             <label class="field">Contraseña<input type="password" id="auth-pass" autocomplete="current-password" minlength="6"></label>
-            <div class="row-buttons"><button class="primary" data-a="signin">Entrar</button><button data-a="signup">Crear cuenta</button></div>
+            <div class="row-buttons"><button class="primary" data-a="signin">Iniciar sesión</button><button data-a="signup">Crear cuenta</button></div>
             <p class="small"><a href="#" data-a="forgot">¿Olvidaste tu contraseña?</a> · <a href="#" data-a="close">Cancelar</a></p>
             <p class="auth-msg"></p></div>`;
     document.body.appendChild(m);
