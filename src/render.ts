@@ -2,7 +2,7 @@ import rough from "roughjs";
 import type { Drawable, OpSet, Options } from "roughjs/bin/core";
 import type { RoughCanvas } from "roughjs/bin/canvas";
 import { SUPPORTED_TYPES, type El, type Point } from "./types";
-import { localBounds, boundsOf, isFrame, type Box } from "./scene";
+import { localBounds, boundsOf, isFrame, curveSamples, trimEndKinks, type Box } from "./scene";
 import { fontStack } from "./text";
 
 const generator = rough.generator();
@@ -59,19 +59,43 @@ function cornerRadius(el: El): number {
 function arrowhead(el: El, pts: Point[], end: "start" | "end", o: Options): Drawable[] {
   const head = end === "end" ? el.endArrowhead : el.startArrowhead;
   if (!head || pts.length < 2) return [];
-  const ordered = end === "end" ? pts : [...pts].reverse();
+  // En curvas se usa el trazo tal como se dibuja (no solo el último tramo): la
+  // punta sigue la dirección con la que llega la línea. En rectas y en codo, el
+  // último tramo (así la punta entra derecha al lado de la forma).
+  const curved = !!el.roundness && pts.length > 2;
+  const path = curved ? curveSamples(pts, 32) : pts;
+  const ordered = end === "end" ? path : [...path].reverse();
   const tip = ordered[ordered.length - 1];
-  let prev = ordered[ordered.length - 2];
-  for (let i = ordered.length - 2; i >= 0; i--) {
-    prev = ordered[i];
-    if (Math.hypot(tip[0] - prev[0], tip[1] - prev[1]) > 1) break;
-  }
-  const len = Math.hypot(tip[0] - prev[0], tip[1] - prev[1]);
-  if (len < 1e-6) return [];
-  const ux = (tip[0] - prev[0]) / len,
-    uy = (tip[1] - prev[1]) / len;
+  let total = 0;
+  for (let i = 1; i < ordered.length; i++) total += Math.hypot(ordered[i][0] - ordered[i - 1][0], ordered[i][1] - ordered[i - 1][1]);
+  if (total < 1e-6) return [];
   const base = head === "arrow" ? 25 : 15;
-  const size = Math.min(base, len * 0.75);
+  const size = Math.min(base, total * 0.4);
+  // Punto del trazo a una distancia de la punta parecida al largo de la flecha
+  // (en rectas: el punto anterior distinto de la punta).
+  let back = ordered[0];
+  let walked = 0;
+  if (!curved) {
+    for (let i = ordered.length - 2; i >= 0; i--) {
+      back = ordered[i];
+      if (Math.hypot(tip[0] - back[0], tip[1] - back[1]) > 1) break;
+    }
+  }
+  for (let i = curved ? ordered.length - 1 : 0; i > 0; i--) {
+    const [ax, ay] = ordered[i],
+      [bx, by] = ordered[i - 1];
+    const seg = Math.hypot(ax - bx, ay - by);
+    if (walked + seg >= size) {
+      const t = (size - walked) / seg;
+      back = [ax + (bx - ax) * t, ay + (by - ay) * t];
+      break;
+    }
+    walked += seg;
+  }
+  const len = Math.hypot(tip[0] - back[0], tip[1] - back[1]);
+  if (len < 1e-6) return [];
+  const ux = (tip[0] - back[0]) / len,
+    uy = (tip[1] - back[1]) / len;
   const side = (deg: number): Point => {
     const a = (deg * Math.PI) / 180;
     const rx = ux * Math.cos(a) - uy * Math.sin(a);
@@ -120,7 +144,8 @@ function generate(el: El): Drawable[] {
       return [generator.ellipse(w / 2, h / 2, w, h, o)];
     case "arrow":
     case "line": {
-      const pts = el.points ?? [];
+      // En codo los tramos deben quedar rectos; en el resto se quitan ganchos en las puntas.
+      const pts = el.elbowed ? el.points ?? [] : trimEndKinks(el.points ?? []);
       if (pts.length < 2) return [];
       const first = pts[0],
         last = pts[pts.length - 1];

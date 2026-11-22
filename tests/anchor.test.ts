@@ -57,3 +57,13 @@ describe("anclar flechas en el punto elegido", () => {
     expect(second[0]).toBe(0); // primer tramo vertical, hacia abajo
   });
 });
+
+import { trimEndKinks } from "../src/scene";
+
+describe("puntas de flecha sin ganchos", () => {
+  it("quita puntos pegados a las puntas pero conserva los demás", () => {
+    expect(trimEndKinks([[0, 0], [-190, 40], [-200, 172], [-196, 176]])).toEqual([[0, 0], [-190, 40], [-196, 176]]);
+    expect(trimEndKinks([[0, 0], [3, 2], [100, 100], [200, 0]])).toEqual([[0, 0], [100, 100], [200, 0]]);
+    expect(trimEndKinks([[0, 0], [5, 5]])).toEqual([[0, 0], [5, 5]]); // una flecha de dos puntos no se toca
+  });
+});

@@ -216,7 +216,7 @@ export const CURVE_STEPS = 8;
  * (Catmull-Rom convertida a Bézier). El tramo i ocupa las muestras
  * i*CURVE_STEPS .. (i+1)*CURVE_STEPS.
  */
-export function curveSamples(pts: Point[]): Point[] {
+export function curveSamples(pts: Point[], steps = CURVE_STEPS): Point[] {
   if (pts.length < 3) return pts;
   const out: Point[] = [pts[0]];
   for (let i = 0; i < pts.length - 1; i++) {
@@ -226,8 +226,8 @@ export function curveSamples(pts: Point[]): Point[] {
       p3 = pts[i + 2] ?? p2;
     const b1: Point = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
     const b2: Point = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    for (let s = 1; s <= CURVE_STEPS; s++) {
-      const t = s / CURVE_STEPS,
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps,
         u = 1 - t;
       const a = u * u * u,
         b = 3 * u * u * t,
@@ -236,6 +236,18 @@ export function curveSamples(pts: Point[]): Point[] {
       out.push([a * p1[0] + b * b1[0] + c * b2[0] + d * p2[0], a * p1[1] + b * b1[1] + c * b2[1] + d * p2[1]]);
     }
   }
+  return out;
+}
+
+/**
+ * Quita puntos intermedios pegados a una punta (a menos de `min`): hacen que el
+ * trazo termine con un gancho y la punta de flecha se vea torcida.
+ */
+export function trimEndKinks(pts: Point[], min = 12): Point[] {
+  const out = pts.slice();
+  const d = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  while (out.length > 2 && d(out[out.length - 1], out[out.length - 2]) < min) out.splice(out.length - 2, 1);
+  while (out.length > 2 && d(out[0], out[1]) < min) out.splice(1, 1);
   return out;
 }
 
@@ -741,7 +753,7 @@ export class Scene {
       const ref = n > 2 ? pts[n - 2] : s ? (sAnchor ? pts[0] : center(s)) : pts[0];
       pts[n - 1] = boundaryPoint(e, ref, eGap);
     }
-    setAbsolutePoints(arrow, pts);
+    setAbsolutePoints(arrow, trimEndKinks(pts));
     bump(arrow);
     this.layoutText(arrow);
   }
