@@ -128,6 +128,8 @@ export class App implements DriveHost, LibraryHost, CloudHost {
   /** Flecha o línea que se está dibujando clic a clic (sigue al mouse). */
   private multi: { el: El } | null = null;
   private multiEndedAt = 0;
+  /** Último uso del botón del medio (para que no pegue nada). */
+  private middleAt = -Infinity;
 
   start(): void {
     setImageLoadHandler(() => this.requestRender());
@@ -563,6 +565,11 @@ export class App implements DriveHost, LibraryHost, CloudHost {
     const p = this.toScene(e.clientX, e.clientY);
     this.lastPointer = p;
     if (e.button === 1 || this.spaceDown || this.tool === "hand") {
+      if (e.button === 1) {
+        // Botón del medio: solo mueve el lienzo (sin autodesplazamiento ni pegado).
+        e.preventDefault();
+        this.middleAt = performance.now();
+      }
       this.drag = { kind: "pan", sx: e.clientX, sy: e.clientY, scrollX: this.scrollX, scrollY: this.scrollY };
       this.canvas.style.cursor = "grabbing";
       return;
@@ -1520,6 +1527,12 @@ export class App implements DriveHost, LibraryHost, CloudHost {
   }
 
   private onPaste(e: ClipboardEvent): void {
+    // El botón del medio nunca pega (algunos sistemas y ratones pegan con él).
+    if (performance.now() - this.middleAt < 1500) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     if (this.editing || isFormTarget(e.target)) return;
     const text = e.clipboardData?.getData("text/plain") ?? "";
     if (!text) return;
@@ -1833,6 +1846,18 @@ export class App implements DriveHost, LibraryHost, CloudHost {
     c.addEventListener("dblclick", (e) => this.onDoubleClick(e));
     c.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
     c.addEventListener("contextmenu", (e) => e.preventDefault());
+    // Botón del medio en cualquier parte: sin pegado ni autodesplazamiento del navegador.
+    for (const type of ["mousedown", "mouseup", "auxclick"] as const) {
+      window.addEventListener(
+        type,
+        (e) => {
+          if (e.button !== 1) return;
+          e.preventDefault();
+          this.middleAt = performance.now();
+        },
+        { capture: true },
+      );
+    }
     window.addEventListener("resize", () => this.resize());
     window.addEventListener("keydown", (e) => this.onKeyDown(e));
     window.addEventListener("keyup", (e) => {
