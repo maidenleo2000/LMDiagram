@@ -157,6 +157,12 @@ Otros comandos:
 - **Guardar** (`Ctrl+S`) / **Guardar como…** (`Ctrl+Mayús+S`): archivo `.excalidraw`.
   En Edge/Chrome se guarda sobre el mismo archivo; en otros navegadores, se descarga.
 - **Exportar PNG** (resolución ×2) y **Exportar SVG**.
+- **Exportar draw.io**: archivo `.drawio` para abrir y seguir editando en
+  [draw.io / diagrams.net](https://app.diagrams.net) (*Archivo → Abrir desde → Este
+  dispositivo*, o arrastrarlo a la ventana). Las formas, textos, colores, flechas
+  conectadas (con sus puntos de conexión), curvas y flechas en codo pasan como
+  elementos editables, con el modo boceto de draw.io para el estilo a mano. El trazo
+  libre y las imágenes pasan como imágenes.
 - **Nuevo dibujo** vacía el lienzo (`Ctrl+Z` lo recupera).
 
 ## Nube: tu cuenta con carpetas (Supabase)

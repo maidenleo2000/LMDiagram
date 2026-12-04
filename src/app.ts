@@ -32,6 +32,7 @@ import { DriveUi, type DriveDoc, type DriveHost } from "./drive-ui";
 import { LibraryUi, type LibraryHost, type LocalDoc } from "./library-ui";
 import { CloudUi, type CloudDoc, type CloudHost, type DocSource } from "./cloud-ui";
 import { createCloudBackend } from "./cloud";
+import { toDrawio } from "./drawio";
 import { arrowLabelIds, drawElement, exportPng, exportSvg, registerFiles, setImageLoadHandler } from "./render";
 import { fontStack } from "./text";
 
@@ -1475,20 +1476,22 @@ export class App implements DriveHost, LibraryHost, CloudHost {
     return this.scene.elements;
   }
 
-  async exportImage(kind: "png" | "svg"): Promise<void> {
+  async exportImage(kind: "png" | "svg" | "drawio"): Promise<void> {
     const els = this.exportElements();
     if (!els.length) return this.toast("No hay nada para exportar.", true);
     const blob =
       kind === "png"
         ? await exportPng(els, this.background)
-        : new Blob([exportSvg(els, this.background)], { type: "image/svg+xml" });
+        : kind === "svg"
+          ? new Blob([exportSvg(els, this.background)], { type: "image/svg+xml" })
+          : new Blob([toDrawio(els, this.files, this.background, this.baseName())], { type: "application/vnd.jgraph.mxfile" });
     const name = `${this.baseName()}.${kind}`;
     const w = window as any;
     try {
       if (w.showSaveFilePicker) {
         const handle = await w.showSaveFilePicker({
           suggestedName: name,
-          types: [{ description: kind.toUpperCase(), accept: { [blob.type]: [`.${kind}`] } }],
+          types: [{ description: kind === "drawio" ? "draw.io / diagrams.net" : kind.toUpperCase(), accept: { [blob.type]: [`.${kind}`] } }],
         });
         await this.writeHandle(handle, blob);
       } else {
@@ -1902,6 +1905,7 @@ export class App implements DriveHost, LibraryHost, CloudHost {
         if (a === "save-as") void this.saveFile(true);
         if (a === "export-png") void this.exportImage("png");
         if (a === "export-svg") void this.exportImage("svg");
+        if (a === "export-drawio") void this.exportImage("drawio");
         if (a === "help") $("#help").hidden = false;
         if (a === "drive") this.drive.open();
       };
